@@ -19,3 +19,41 @@ export const getGeminiResponse = async (message: string) => {
 
   return response.text;
 };
+
+export const getNearbyMechanics = async (location: { latitude: number; longitude: number }, serviceType: string) => {
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is not configured");
+  }
+
+  const ai = new GoogleGenAI({ apiKey });
+  
+  const response = await ai.models.generateContent({
+    model: "gemini-3-flash-preview",
+    contents: `Find 3 professional mechanic shops or service centers near my location for ${serviceType}. Provide their names, addresses, and what they specialize in.`,
+    config: {
+      tools: [{ googleMaps: {} }],
+      toolConfig: {
+        retrievalConfig: {
+          latLng: {
+            latitude: location.latitude,
+            longitude: location.longitude
+          }
+        }
+      }
+    },
+  });
+
+  // Extract URLs and text
+  const text = response.text;
+  const groundingChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+  
+  return {
+    text,
+    links: groundingChunks
+      .filter(chunk => chunk.maps?.uri)
+      .map(chunk => ({
+        title: chunk.maps?.title || "View on Maps",
+        url: chunk.maps?.uri
+      }))
+  };
+};
